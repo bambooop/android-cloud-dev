@@ -1,0 +1,11 @@
+node_modules/
+dist/
+verify-output/
+.env
+.env.*
+*config.toml
+*.keystore
+*.jks
+.gemini/
+*.log
+.DS_Store
