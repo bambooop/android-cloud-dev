@@ -24,6 +24,12 @@
         <div class="options"><button data-time="day" aria-pressed="true">白天</button><button data-time="sunset">日落</button></div>
         <label>画质</label>
         <div class="options"><button data-level="low">低</button><button data-level="medium">中</button><button data-level="high">高</button></div>
+        <label for="gain">镜头灵敏度 <span id="percent">100%</span></label>
+        <input id="gain" type="range" min="30" max="220" step="5" value="100" />
+        <div class="inversions">
+          <label><input id="yaw" type="checkbox" />反转左右视角</label>
+          <label><input id="pitch" type="checkbox" />反转上下视角</label>
+        </div>
         <label>角色 · VRM / GLB</label>
         <div class="options"><button id="default">默认角色</button><button id="load">本地导入</button></div>
         <input type="file" id="file" accept=".vrm,.glb" hidden />

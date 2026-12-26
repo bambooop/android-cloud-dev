@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 export const presets = {
   low: { dpr: 1, shadow: 0, aa: false, density: 1, far: 138 },
-  medium: { dpr: 1.5, shadow: 1024, aa: false, density: 2, far: 202 },
+  medium: { dpr: 1.5, shadow: 1024, aa: true, density: 2, far: 202 },
   high: { dpr: 2, shadow: 2048, aa: true, density: 3, far: 275 },
 }
 export type Level = keyof typeof presets
@@ -58,6 +58,8 @@ export function display(view: HTMLElement, camera: THREE.PerspectiveCamera) {
       })
     }
     level = next
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.12
     renderer.shadowMap.enabled = shadow > 0
     renderer.shadowMap.type = THREE.PCFSoftShadowMap
     resize()

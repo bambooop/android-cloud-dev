@@ -1,12 +1,20 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint } from '../world/batch'
+import rim from '../shaders/rim.glsl?raw'
 
 export const navy = '#202553', blue = '#364696', orange = '#ff870c', yellow = '#ffc039'
 export const ivory = '#fffdf5', cyan = '#36f7ff', skin = '#ffdecf'
 const gradientMap = new THREE.DataTexture(new Uint8Array([69, 69, 69, 95, 177, 194, 229, 249]), 8, 1, THREE.RedFormat)
 gradientMap.needsUpdate = true
 const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap })
+toon.onBeforeCompile = shader => {
+  shader.fragmentShader = rim + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    #if NUM_DIR_LIGHTS > 0
+      outgoingLight += sunlightRim(normal, normalize(vViewPosition), directionalLights[0].direction, directionalLights[0].color);
+    #endif
+    #include <opaque_fragment>`)
+}
 const outline = new THREE.MeshBasicMaterial({ color: '#141538', side: THREE.BackSide })
 type Ring = [up: number, width: number, depth: number, center?: number, forward?: number]
 
@@ -47,7 +55,18 @@ export class Part extends THREE.Group {
     this.pieces.push(geometry)
   }
 
-  form(color: string, ...rows: Ring[]) { this.addPiece(color, loft(rows, 16)) }
+  form(color: string, ...rows: Ring[]) {
+    if (rows.length < 3) return this.addPiece(color, loft(rows, 16))
+    const smooth: Ring[] = [rows[0]]
+    for (let row = 1; row < rows.length - 1; row++) {
+      for (const neighbor of [row - 1, row + 1]) {
+        smooth.push(Array.from({ length: 5 }, (_, axis) =>
+          (rows[row][axis] ?? 0) * 0.74 + (rows[neighbor][axis] ?? 0) * 0.26) as Ring)
+      }
+    }
+    smooth.push(rows[rows.length - 1])
+    this.addPiece(color, loft(smooth, 18))
+  }
 
   ball(color: string, east: number, up: number, forward: number, width: number, height: number, depth: number, tilt = 0) {
     this.addPiece(color, new THREE.SphereGeometry(1, 18, 12).scale(width, height, depth).rotateZ(tilt).translate(east, up, forward))
@@ -69,7 +88,7 @@ export class Part extends THREE.Group {
     const { position, normal } = shell.attributes
     const offset = new THREE.Vector3(), direction = new THREE.Vector3()
     for (let index = 0; index < position.count; index++) {
-      offset.fromBufferAttribute(position, index).addScaledVector(direction.fromBufferAttribute(normal, index), 0.0042)
+      offset.fromBufferAttribute(position, index).addScaledVector(direction.fromBufferAttribute(normal, index), 0.0031)
       position.setXYZ(index, offset.x, offset.y, offset.z)
     }
     const line = new THREE.Mesh(shell, outline)
@@ -159,6 +178,8 @@ export function makeHead(body: Part) {
   head.box(yellow, 0.142, 0.067, 0.161, 0.088, 0.018, 0.021, -0.33)
   head.box(ivory, 0.152, 0.037, 0.154, 0.064, 0.014, 0.018, -0.33)
   head.ball(orange, 0, 0.156, -0.195, 0.1, 0.079, 0.08)
+  head.form(sapphire, [0.2, 0.026, 0.021, -0.03], [0.252, 0.022, 0.019, 0.016],
+    [0.315, 0.012, 0.014, 0.053], [0.343, 0.008, 0.009, 0.009], [0.326, 0.001, 0.001, -0.045])
   head.finish()
   const gloss = new Part(head)
   for (let lock = -2; lock <= 2; lock++) {
@@ -170,12 +191,13 @@ export function makeHead(body: Part) {
   const tail = new Part(head, 0, 0.16, -0.202)
   for (let lock = -2; lock <= 2; lock++) {
     const shift = lock * 0.044
-    const end = -0.39 + Math.abs(lock) * 0.051
-    tail.form(lock % 2 ? '#167de4' : '#1251b9', [end, 0.002, 0.002, shift * 1.8, -0.205],
-      [-0.23, 0.047, 0.053, shift * 1.2, -0.148], [-0.07, 0.063, 0.07, shift * 0.95, -0.139],
-      [0.046, 0.058, 0.077, shift * 0.68, -0.083], [0.071, 0.015, 0.035, shift * 0.4, -0.058])
-    tail.form(aqua, [end, 0.001, 0.001, shift * 1.8, -0.209], [-0.225, 0.031, 0.02, shift * 1.2, -0.197],
-      [-0.107 + shift, 0.001, 0.001, shift * 0.95, -0.214])
+    const end = -0.382 + Math.abs(lock) * 0.078
+    const curl = shift * 2.19 + 0.034
+    tail.form(lock % 2 ? '#1689ea' : '#164fc2', [end, 0.002, 0.002, curl, -0.265],
+      [end + 0.062, 0.038, 0.039, shift * 1.4, -0.187], [-0.093, 0.067, 0.067, shift * 1.23 - 0.018, -0.145],
+      [0.017, 0.069, 0.082, shift, -0.123], [0.103, 0.048, 0.046, shift * 0.52, -0.065], [0.077, 0.022, 0.026, 0, 0])
+    tail.form(aqua, [end, 0.001, 0.001, curl, -0.267], [end + 0.084, 0.035, 0.016, shift * 1.39, -0.218],
+      [-0.039, 0.021, 0.018, shift * 1.14 - 0.012, -0.21], [0.063, 0.001, 0.001, shift, -0.173])
   }
   for (const side of [-1, 1]) {
     tail.form(yellow, [-0.17, 0.015, 0.008, side * 0.194, -0.113], [-0.064, 0.024, 0.016, side * 0.15, -0.059], [0.03, 0.021, 0.014, side * 0.047, 0])

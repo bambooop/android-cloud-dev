@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Batch, paint } from './batch'
+import { Batch, halo, paint } from './batch'
 
 const steel = '#344053'
 const black = '#1c2431'
@@ -17,40 +17,87 @@ const shade = new THREE.MeshBasicMaterial({
   }),
 })
 
-function hatchback(batch: Batch, east: number, south: number, paint: string) {
-  const direction = Math.sign(east)
-  const shell = (shade: string, up: number, offset: number, width: number, height: number, depth: number, slope = 0) =>
-    batch.box(shade, east, up, south + direction * offset, width, height, depth, slope * direction)
-  batch.block(east, south, 1.8, 3.94, 1.48)
-  batch.panel(shade, east, -0.061, south, 2.9, 5.9, 0, undefined, -Math.PI / 2)
-  shell(black, 0.28, 0, 1.74, 0.28, 3.87)
-  shell(paint, 0.57, 0, 1.79, 0.57, 3.91)
-  shell(paint, 0.87, 1.4, 1.76, 0.12, 1.05, 0.09)
-  shell('#274562', 1.1, -0.32, 1.64, 0.56, 2.65)
-  shell('#456686', 1.12, 1.06, 1.63, 0.081, 0.89, 0.68)
-  shell('#233951', 1.1, -1.68, 1.65, 0.09, 0.7, -1.1)
-  shell(white, 1.43, -0.43, 1.73, 0.11, 2.49)
-  shell(black, 0.46, 1.97, 0.95, 0.27, 0.039)
-  shell(steel, 0.29, -1.98, 1.68, 0.112, 0.085)
-  shell('#e32424', 1.35, -1.69, 0.62, 0.052, 0.058)
-  shell(white, 0.82, -1.964, 0.14, 0.056, 0.029)
-  for (const side of [-1, 1]) {
-    shell('#f9ebcb', 0.48, side * 2, 0.41, 0.15, 0.028)
-    const edge = east + side * 0.84
-    batch.box(black, edge, 0.895, south, 0.047, 0.034, 2.92)
-    batch.box('#91adc3', edge, 1.133, south + 0.24, 0.027, 0.52, 0.095, -0.44)
-    batch.box(white, edge, 1.11, south + direction * 1.07, 0.07, 0.09, 0.92, direction * 0.72)
-    batch.box(paint, edge, 1.12, south - direction * 1.63, 0.1, 0.24, 0.74, -direction * 1.09)
-    batch.box(black, edge, 1.12, south - direction * 0.24, 0.048, 0.59, 0.11)
-    batch.box(paint, east + side * 0.99, 0.96, south + direction * 0.95, 0.22, 0.143, 0.27)
-    for (const wheel of [-1, 1]) {
-      batch.box(wheel > 0 ? '#ffffde' : '#ff3828', east + side * 0.66, 0.68, south + wheel * direction * 1.97, 0.34, 0.19, 0.07)
-      batch.box(white, east + side * 0.9, 0.74, south + wheel * 0.58, 0.025, 0.045, 0.21)
-      for (const [radius, distance, color] of [[0.35, 0.844, black], [0.224, 0.864, '#c4ced4'], [0.12, 0.87, steel]] as const) {
-        batch.add('post', color, east + side * distance, 0.269, south + wheel * 1.24, radius, 0.21, radius, new THREE.Euler(0, 0, Math.PI / 2))
+const windscreen = new THREE.MeshBasicMaterial({ map: paint(512, 192, ctx => {
+  const reflection = ctx.createLinearGradient(0, 0, 62, 192)
+  reflection.addColorStop(0, '#4d79a4')
+  reflection.addColorStop(0.61, '#2a415b')
+  reflection.addColorStop(1, '#1b283f')
+  ctx.fillStyle = reflection
+  ctx.fillRect(0, 0, 512, 192)
+  ctx.fillStyle = '#17203bb3'
+  for (const left of [68, 332]) {
+    ctx.beginPath()
+    ctx.roundRect(left, 84, 112, 120, 25)
+    ctx.fill()
+  }
+  ctx.fillStyle = '#9bdaff23'
+  ctx.transform(1, 0, -0.61, 1, 0, 0)
+  for (const left of [45, 122, 371]) ctx.fillRect(left, 0, left === 122 ? 18 : 66, 192)
+}) })
+
+const plate = new THREE.MeshBasicMaterial({ map: paint(256, 96, ctx => {
+  ctx.fillStyle = '#ffffed'
+  ctx.fillRect(0, 0, 256, 96)
+  ctx.fillStyle = '#125443'
+  ctx.font = 'bold 29px sans-serif'
+  ctx.fillText('晴海  503', 55, 32)
+  ctx.font = 'bold 59px monospace'
+  ctx.fillText(' 21-06', 11, 86)
+}) })
+
+export function hatchback(batch: Batch, detail: Batch, east: number, south: number, color: string, angle = east > 0 ? 0 : Math.PI) {
+  batch.local(east, south, angle, () => {
+    batch.block(0, 0, 1.84, 3.97, 1.53)
+    batch.panel(shade, 0, -0.06, 0, 3.4, 6.4, 0, undefined, -Math.PI / 2)
+    batch.add('chassis', color, 0, 0, 0, 1, 1, 1)
+    batch.add('cabin', '#314c6b', 0, 0, 0, 1, 1, 1)
+    batch.add('ball', white, 0, 1.449, -0.46, 0.862, 0.102, 1.23)
+    batch.box(white, 0, 1.448, -1.53, 1.56, 0.065, 0.29, -0.13)
+    batch.box(black, 0, 0.395, 1.986, 1.19, 0.214, 0.054, -0.11)
+    batch.box(steel, 0, 0.284, -1.974, 1.51, 0.108, 0.055)
+    batch.panel(windscreen, 0, 1.16, -1.75, 1.435, 0.494, Math.PI, undefined, -0.464)
+    batch.panel(windscreen, 0, 1.173, 0.958, 1.461, 0.67, 0, undefined, -0.881)
+    batch.box('#f04739', 0, 1.401, -1.66, 0.61, 0.034, 0.045)
+    batch.box('#283444', 0, 0.713, -1.99, 1.32, 0.088, 0.039)
+    batch.box('#ccd4dc', 0, 0.754, -2.014, 1.23, 0.024, 0.024)
+    batch.box(black, 0, 0.471, -2, 0.52, 0.213, 0.033)
+    batch.add('ball', '#ebf1f3', 0, 0.742, -2.044, 0.081, 0.063, 0.021)
+    for (const side of [-1, 1]) {
+      batch.panel(plate, 0, 0.47, 2.021 * side, 0.42, 0.155, side === 1 ? 0 : Math.PI)
+      batch.box(black, side * 0.814, 1.179, -0.356, 0.047, 0.572, 0.116, -0.096)
+      batch.box(white, side * 0.816, 1.163, 0.85, 0.054, 0.07, 0.867, 0.678)
+      batch.box(color, side * 0.81, 1.15, -1.665, 0.087, 0.13, 0.665, -1.1)
+      batch.box('#b2d8e6', side * 0.819, 1.05, 0.12, 0.012, 0.024, 0.56, -0.3)
+      batch.add('ball', color, side * 0.956, 1.016, 0.843, 0.148, 0.075, 0.112)
+      batch.add('ball', '#b6d6ea', side * 0.967, 1.02, 0.784, 0.117, 0.061, 0.069)
+      batch.add('glow', '#fff9df', side * 0.64, 0.611, 1.946, 0.322, 0.115, 0.042)
+      batch.add('lens', '#c5f8ff', side * 0.64, 0.617, 1.953, 0.204, 0.096, 0.073)
+      batch.add('ball', '#961a36', side * 0.711, 0.692, -1.964, 0.15, 0.166, 0.061)
+      batch.add('ball', '#ff374d', side * 0.711, 0.724, -2.004, 0.108, 0.092, 0.044)
+      batch.box('#ffcf95', side * 0.711, 0.617, -2.024, 0.167, 0.039, 0.026)
+      batch.panel(halo, side * 0.635, 0.61, 2.037, 1.45, 0.92, 0)
+      for (const wheel of [-1, 1]) {
+        batch.add('tire', black, side * 0.838, 0.265, wheel * 1.237, 0.35, 0.21, 0.35, new THREE.Euler(0, 0, Math.PI / 2))
+        batch.add('arch', black, side * 0.904, 0.265, wheel * 1.237, 0.375, 0.375, 0.375, new THREE.Euler(0, Math.PI / 2, 0))
       }
     }
-  }
+  })
+  detail.local(east, south, angle, () => {
+    detail.rod(black, [-0.48, 1.04, -1.828], [0.2, 0.976, -1.859], 0.018)
+    for (const side of [-1, 1]) {
+      detail.rod(black, [side * 0.72, 0.967, 1.202], [side * 0.12, 1.017, 1.156], 0.014)
+      detail.box(steel, side * 0.89, 0.938, -0.346, 0.022, 0.02, 2.743)
+      for (const wheel of [-1, 1]) {
+        detail.box(white, side * 0.899, 0.762, wheel * 0.57 - 0.22, 0.025, 0.038, 0.186)
+        const along = wheel * 1.237
+        detail.add('ring', '#cdd5de', side * 0.951, 0.265, along, 0.227, 0.227, 0.227, new THREE.Euler(0, Math.PI / 2, 0))
+        for (let spoke = 0; spoke < 5; spoke++) {
+          detail.add('box', '#acbbc4', side * 0.958, 0.265, along, 0.029, 0.035, 0.453, new THREE.Euler(spoke * Math.PI / 5, 0, 0))
+        }
+        detail.add('tire', steel, side * 0.976, 0.265, along, 0.067, 0.035, 0.067, new THREE.Euler(0, 0, Math.PI / 2))
+      }
+    }
+  })
 }
 
 function vending(batch: Batch) {
@@ -86,6 +133,14 @@ function vending(batch: Batch) {
   })
   const cover = new THREE.MeshBasicMaterial({ map: label })
   for (const side of [-1, 1]) {
+    for (const center of [41, 77, 95]) {
+      for (const south of [-15.6, 0.4, 34.8]) {
+        const east = side * center
+        batch.block(east, south, 1.18, 0.86, 2.1)
+        batch.box('#cd3342', east, 1.04, south, 1.18, 2.08, 0.86)
+        for (const face of [-1, 1]) batch.panel(cover, east, 1.04, south + face * 0.44, 1.15, 2, face > 0 ? 0 : Math.PI)
+      }
+    }
     for (const south of [25.4, -23, 45]) {
       const east = side * 10.53
       batch.block(east, south, 0.83, 1.16, 2.09)
@@ -151,7 +206,7 @@ function shelter(batch: Batch, side: number, south: number) {
   for (const face of [-1, 1]) batch.panel(board, east + face * 0.071, 1.76, south + 3, 0.85, 1.8, face * Math.PI / 2)
 }
 
-export function props(batch: Batch) {
+export function props(batch: Batch, detail: Batch) {
   vending(batch)
   const warning = new THREE.MeshBasicMaterial({ map: paint(192, 224, ctx => {
     ctx.fillStyle = gold
@@ -164,29 +219,46 @@ export function props(batch: Batch) {
     ctx.font = 'bold 34px sans-serif'
     ctx.fillText('当心触电', 26, 201)
   }) })
-  hatchback(batch, -3.63, 23, '#9bd422')
-  hatchback(batch, 3.64, 16.4, '#10c2ae')
-  hatchback(batch, -3.63, -0.6, '#ff5743')
-  hatchback(batch, 3.6, -22, '#f9b744')
-  hatchback(batch, -3.65, -43, '#3289e0')
-  hatchback(batch, 3.65, 42, '#ff6983')
+  hatchback(batch, detail, -3.63, 26.54, '#95d629')
+  hatchback(batch, detail, 3.64, 16.4, '#10c2ae')
+  hatchback(batch, detail, -3.63, 3.4, '#ff5743')
+  hatchback(batch, detail, 3.6, -22, '#f9b744')
+  hatchback(batch, detail, -3.65, -43, '#3289e0')
+  hatchback(batch, detail, 3.65, 42, '#ff6983')
   shelter(batch, 1, 24.6)
   shelter(batch, -1, -17.5)
   for (const side of [-1, 1]) {
-    for (const south of [18, 20, -27, 41]) bicycle(batch, side * 9.97, south, side < 0 ? '#e06846' : '#138b88')
+    for (const south of [18, -27, 41]) for (let bike = 0; bike < 3; bike++) {
+      bicycle(detail, side * (9.5 + bike * 0.59), south + bike * 0.18, bike % 2 ? '#e06846' : '#138b88')
+    }
     for (const south of [30.9, -1, -39]) {
       const east = side * 10.1
       batch.block(east, south, 1, 2.2, 1.96)
       batch.box(steel, east, 0.16, south, 1.04, 0.32, 2.15)
       batch.box('#9ca9b7', east, 1.03, south, 0.91, 1.53, 2.03)
       batch.box('#c2c9d0', east, 1.82, south, 1, 0.11, 2.14)
+      batch.box('#728193', east, 1.89, south, 1.06, 0.054, 2.21)
+      batch.box('#a5a8aa', east, 0.071, south, 1.21, 0.142, 2.43)
+      for (const pipe of [-0.28, 0.08, 0.32]) {
+        const across = east + pipe
+        detail.pole(steel, across, 0.54, south + 1.22, 0.046, 0.91)
+        detail.rod(steel, [across, 0.96, south + 1.22], [across, 1.08, south + 0.99], 0.046)
+        detail.pole('#899cad', across, 0.55, south + 1.22, 0.069, 0.12)
+      }
+      detail.add('ring', '#de4136', east + 0.08, 0.59, south + 1.312, 0.131, 0.131, 0.13)
+      detail.box('#d64835', east + 0.08, 0.59, south + 1.312, 0.25, 0.023, 0.029)
       batch.panel(shade, east, 0.013, south, 2.05, 3.75, 0, undefined, -Math.PI / 2)
       for (const offset of [-0.51, 0.51]) {
         batch.box('#bdc6ca', east - side * 0.47, 1.07, south + offset, 0.048, 1.39, 0.95)
         batch.panel(warning, east - side * 0.5, 1.29, south + offset, 0.28, 0.32, -side * Math.PI / 2)
         batch.box(steel, east - side * 0.51, 0.98, south + offset + 0.33, 0.05, 0.19, 0.047)
         batch.box('#f4f3e1', east - side * 0.5, 1.61, south + offset, 0.024, 0.096, 0.48)
-        for (let slit = 0; slit < 5; slit++) batch.box(steel, east - side * 0.5, 0.53 + slit * 0.05, south + offset, 0.03, 0.023, 0.56)
+        detail.box('#f0b858', east - side * 0.54, 1.12, south + offset + 0.33, 0.065, 0.061, 0.057)
+        for (const top of [0.47, 1.7]) for (let slit = 0; slit < 4; slit++) {
+          const up = top + slit * 0.042
+          detail.box(steel, east - side * 0.5, up, south + offset, 0.035, 0.031, 0.69)
+          detail.add('box', '#95a4b8', east - side * 0.519, up + 0.013, south + offset, 0.056, 0.015, 0.71, new THREE.Euler(0, 0, side * 0.39))
+        }
       }
       for (const offset of [-1.32, 1.32]) {
         const post = east - side * 0.45
@@ -196,16 +268,15 @@ export function props(batch: Batch) {
       }
     }
     const east = side * 5.64
-    for (const south of [46, 28, 7, -12, -32, -52]) {
+    const poles = [46, 28, 7, -14, -32, -50]
+    for (const south of poles) {
       batch.block(east, south, 0.3, 0.3, 8)
       batch.pole('#808694', east, 4, south, 0.112, 8)
-      batch.pole(black, east, 0.81, south, 0.137, 1.62)
-      for (let band = 0; band < 5; band++) {
-        batch.add('post', gold, east, 0.19 + band * 0.29, south, 0.145, 0.16, 0.17, new THREE.Euler(0.54, 0, 0))
-      }
+      batch.add('stripe', '#ffffff', east, 0.81, south, 0.128, 1.62, 0.128)
       batch.rod(steel, [east, 5.7, south], [east - side * 1.86, 6.25, south], 0.057)
       batch.box(steel, east - side * 2.1, 6.22, south, 1.21, 0.16, 0.37)
-      batch.box('#fff5bf', east - side * 2.1, 6.13, south, 1.14, 0.05, 0.32)
+      batch.add('glow', '#fff5bf', east - side * 2.1, 6.13, south, 1.14, 0.05, 0.32)
+      batch.panel(halo, east - side * 2.1, 6.09, south, 3.7, 3.3, 0)
       batch.box(steel, east, 7.65, south, 1.52, 0.11, 0.12)
       const red = '#ed3931'
       batch.pole(black, east, 0.075, south - 0.69, 0.19, 0.15)
@@ -215,6 +286,10 @@ export function props(batch: Batch) {
       batch.rod(red, [east - 0.23, 0.57, south - 0.69], [east + 0.23, 0.57, south - 0.69], 0.088)
       batch.block(east, south - 0.69, 0.48, 0.32, 0.97)
     }
-    for (const offset of [-0.59, 0, 0.59]) batch.box(black, east + offset, 7.76, -3, 0.025, 0.025, 99)
+    for (const offset of [-0.59, 0, 0.59]) for (let span = 1; span < poles.length; span++) {
+      const start = poles[span - 1], length = poles[span] - start
+      const point = (ratio: number) => [east + offset, 7.79 - 1.75 * ratio * (1 - ratio), start + length * ratio]
+      for (let segment = 0; segment < 6; segment++) batch.rod(steel, point(segment / 6), point((segment + 1) / 6), 0.012)
+    }
   }
 }

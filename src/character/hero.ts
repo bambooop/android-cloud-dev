@@ -43,10 +43,13 @@ function limbs(body: Part, side: number) {
 }
 
 function jetpack(body: Part) {
-  body.box(navy, 0, 0.249, -0.128, 0.204, 0.26, 0.111)
-  body.box(orange, 0, 0.253, -0.184, 0.193, 0.222, 0.04)
-  body.box(navy, 0, 0.26, -0.202, 0.128, 0.136, 0.023)
-  for (let bar = 0; bar < 3; bar++) body.box(cyan, 0, 0.225 + bar * 0.034, -0.218, 0.076, 0.015, 0.009)
+  body.ball(navy, 0, 0.249, -0.114, 0.155, 0.135, 0.079)
+  body.ball(orange, 0, 0.26, -0.153, 0.138, 0.125, 0.07)
+  body.ball(navy, 0, 0.268, -0.206, 0.094, 0.076, 0.022)
+  for (const side of [-1, 1]) {
+    body.box(cyan, side * 0.029, 0.266, -0.229, 0.024, 0.058, 0.009, -0.45)
+    body.ball(ivory, side * 0.123, 0.336, -0.112, 0.035, 0.078, 0.031, -side * 0.42)
+  }
   const flames = new THREE.Group()
   const map = paint(128, 256, ctx => {
     for (let row = 0; row < 256; row++) {
@@ -58,7 +61,8 @@ function jetpack(body: Part) {
       ctx.fillRect(0, row, 128, 1)
     }
   })
-  const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+  material.forceSinglePass = true
   for (const side of [-1, 1]) {
     const east = side * 0.161
     body.ball(orange, east, 0.293, -0.148, 0.062, 0.112, 0.063)
@@ -67,7 +71,7 @@ function jetpack(body: Part) {
       body.form(color, [base, radius, radius, east, -0.15], [top, radius, radius, east, -0.15])
     }
     for (const angle of [0, Math.PI * 0.5]) {
-      const geometry = new THREE.PlaneGeometry(0.28, 1.38).translate(0, -0.69, 0).rotateY(angle).rotateZ(side * 0.14)
+      const geometry = new THREE.PlaneGeometry(0.36, 1.78).translate(0, -0.89, 0).rotateY(angle).rotateZ(side * 0.14)
       const flame = new THREE.Mesh(geometry, material)
       flame.position.set(east, 0, -0.15)
       flames.add(flame)

@@ -29,6 +29,13 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 #toggle { display: grid; place-items: center; width: 46px; height: 46px }
 #settings { pointer-events: auto; top: calc(var(--top) + 56px); width: min(266px, 87vw); padding: 18px; border-radius: 18px; background: #101e37ee; max-height: calc(100% - var(--top) - 66px); overflow: auto; touch-action: pan-y }
 #settings h2 { font-size: 18px; margin: 0 0 4px }
+#settings :is(label, button, div, small) { touch-action: pan-y }
+#settings input { margin: 0; accent-color: #ffdc67 }
+#gain { width: 100% }
+#percent { float: right; color: #ffdc67 }
+.inversions { display: flex; justify-content: space-between }
+#settings .inversions label { display: flex; align-items: center; gap: 4px; min-height: 28px; margin: 0 }
+#hud:has(#settings:not([hidden])) #actions { display: none }
 #settings label, #stats, output { display: block; font-size: 12px; margin: 12px 0 6px; color: #bfdaee }
 output:empty { display: none }
 #stats { margin-bottom: 0; font-family: monospace }
@@ -77,5 +84,5 @@ kbd { font: bold 12px Arial; color: #203553; background: #f3f9ff; padding: 3px 6
   #settings { padding: 11px 14px; top: calc(var(--top) + 44px); max-height: calc(100% - 65px) }
   #settings label { margin: 5px 0 }
   #settings h2 { display: none }
-  #hud:has(#settings:not([hidden])) #actions { display: none }
+  #settings .options button { line-height: 27px }
 }
