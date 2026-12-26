@@ -31,7 +31,7 @@ bay(scene, city, detail, shops, sky.uniforms)
 city.flush(scene)
 detail.flush(scene, true)
 const pilot = player(scene, controls, [...city.obstacles, ...detail.obstacles])
-const updateExternal = imports(pilot.root)
+imports(pilot.equip)
 const mobile = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
 let ready = false
 let evening = false, richness = 2
@@ -62,7 +62,6 @@ function simulate(dt: number, steps: number) {
   for (let step = 0; step < steps; step++) {
     time += dt
     pilot.update(dt, time)
-    updateExternal(dt)
   }
 }
 function draw(dt: number, steps = 1) {

@@ -10,7 +10,11 @@
 | 喷气升空 | 按住 E | 按住喷气 |
 | 恢复跟拍视角 | R | 准星按钮 |
 
-左下方是喷气余量。松开喷气后恢复，落地恢复更快。用默认角色体验完整动作和尾焰。本地导入接口支持自包含的 VRM、GLB（含 Meshopt），播放模型自带的首段动画，不把默认角色的动作绑定到外部骨架。
+左下方是喷气余量。松开喷气后恢复，落地恢复更快。
+
+在右上角设置中点「本地导入」，选择自包含的 `.vrm` 或 `.glb`（支持 Meshopt）。VRM 使用人形骨骼实时驱动待机、走跑、跳跃和喷气背包，不需要自带动画；眨眼和头发、裙摆物理需要模型提供对应表情和 SpringBone。普通 GLB 播放自带的第一段动画，没有动画时保持原姿势。
+
+可在启动开发服务或构建前放入 `public/models/hero.vrm` 作为默认角色。未提供或加载失败时使用内置角色。「默认角色」可切回启动时的选择。
 
 ## 试玩路线
 
@@ -20,7 +24,7 @@
 
 ## 本地开发
 
-使用 Node.js 22 和 npm。浏览器需支持 WebGL 2。
+使用 Node.js 22.18+ 和 npm。浏览器需支持 WebGL 2。
 
 ```sh
 npm ci
@@ -31,6 +35,7 @@ npm run dev -- --host 0.0.0.0
 
 ```sh
 npm run typecheck
+node scripts/check-gait.mjs
 sh scripts/check-shaders.sh
 npx playwright-core install chromium
 npm run verify

@@ -96,7 +96,7 @@ export class Part extends THREE.Group {
     const mesh = new THREE.Mesh(combined, toon)
     mesh.castShadow = true
     this.add(mesh)
-    if (!outlined) return
+    if (!outlined) return mesh
     const shell = combined.clone()
     const { position, normal } = shell.attributes
     const offset = new THREE.Vector3(), direction = new THREE.Vector3()
@@ -107,6 +107,7 @@ export class Part extends THREE.Group {
     const line = new THREE.Mesh(shell, outline)
     line.name = 'outline'
     this.add(line)
+    return mesh
   }
 }
 

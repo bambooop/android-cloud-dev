@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { Part, makeHead, navy, blue, orange, yellow, ivory, cyan, skin } from './model'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { gait, type Motion } from './gait'
 
-function limbs(body: Part, side: number) {
-  const thigh = new Part(body.parent!, side * 0.089)
+function limbs(hips: THREE.Group, body: Part, side: number) {
+  const thigh = new Part(hips, side * 0.089)
   thigh.form(skin, [-0.405, 0.055, 0.053], [-0.34, 0.06, 0.061], [-0.17, 0.082, 0.086], [-0.05, 0.087, 0.094])
   thigh.ball(skin, 0, -0.399, 0, 0.055, 0.055, 0.054)
   thigh.form(blue, [-0.137, 0.097, 0.106], [-0.045, 0.11, 0.123], [0.039, 0.092, 0.106])
@@ -50,7 +51,7 @@ function limbs(body: Part, side: number) {
   return { thigh, shin, shoe, arm, sleeve, side }
 }
 
-function jetpack(body: Part) {
+export function jetpack(body: Part) {
   body.ball(navy, 0, 0.249, -0.114, 0.155, 0.135, 0.079)
   body.ball(orange, 0, 0.26, -0.153, 0.138, 0.125, 0.07)
   body.ball(navy, 0, 0.268, -0.206, 0.094, 0.076, 0.022)
@@ -88,8 +89,12 @@ function jetpack(body: Part) {
   const flames = new THREE.Mesh(mergeGeometries(plumes), new THREE.MeshBasicMaterial({ vertexColors: true,
     transparent: true, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }))
   flames.position.y = 0.054
+  flames.visible = false
   body.add(flames)
-  return flames
+  return (time: number, flying: boolean) => {
+    flames.visible = flying
+    flames.scale.y = 0.97 + Math.sin(time * 36) * 0.1
+  }
 }
 
 export function hero() {
@@ -118,42 +123,23 @@ export function hero() {
   const flames = jetpack(body)
   body.finish()
   const { head, tail } = makeHead(body)
-  const joints = [-1, 1].map(side => limbs(body, side))
-  let phase = 0
+  const hips = new THREE.Group()
+  hips.position.y = 0.85
+  root.add(hips)
+  const pose = gait(hips, [-1, 1].map(side => limbs(hips, body, side)))
   return {
     root,
-    animate(distance: number, time: number, speed: number, airborne: boolean, flying: boolean) {
-      const stride = 0.84 + 1.3 * THREE.MathUtils.smoothstep(speed, 0.16, 0.92)
-      const stance = 0.42 / stride
-      if (!airborne) phase = (phase + distance / stride) % 1
-      const weight = Math.min(1, speed * 6)
-      const swing = Math.sin(phase * Math.PI * 2 - 1.06) * speed
-      const idle = Math.sin(time * 2.5)
-      const compression = 0.045 + 0.012 * Math.cos((phase - 0.035) * Math.PI * 4)
-      body.position.y = 0.884 - (airborne ? 0 : compression * weight)
-      body.rotation.x = flying ? 0.21 : 0.11 * speed
-      body.rotation.y = swing * 0.095
+    animate(motion: Motion) {
+      const { time, speed, flying } = motion
+      const { lean, twist, idle } = pose(motion)
+      body.position.copy(hips.position)
+      body.position.y += 0.034
+      body.rotation.set(lean, twist * 0.105, hips.rotation.z * -0.4)
       head.rotation.x = -body.rotation.x * 0.7 + idle * 0.024
       head.rotation.y = -body.rotation.y + Math.sin(time * 1.32) * 0.042
-      tail.rotation.x = 0.05 + 0.093 * idle + speed * 0.28 + Math.abs(swing) * 0.08
-      tail.rotation.z = 0.13 * Math.sin(time * 3.7) + swing * 0.17
-      for (const { thigh, shin, shoe, arm, sleeve, side } of joints) {
-        thigh.position.y = body.position.y - 0.034
-        const cycle = (phase + (side < 0 ? 0.5 : 0)) % 1
-        const recovery = Math.max(0, (cycle - stance) / (1 - stance))
-        const forward = (cycle < stance ? 0.21 - cycle * stride : -0.21 * Math.cos(recovery * Math.PI)) * weight
-        const rise = Math.sin(recovery * Math.PI) ** 2 * (0.09 + 0.185 * speed) * weight
-        const down = thigh.position.y - 0.108 - rise
-        const knee = Math.acos(THREE.MathUtils.clamp((forward ** 2 + down ** 2 - 0.398 ** 2 - 0.344 ** 2) / (2 * 0.398 * 0.344), -1, 1))
-        thigh.rotation.x = airborne ? -0.34 + side * 0.27 : -Math.atan2(forward, down) - Math.atan2(0.344 * Math.sin(knee), 0.398 + 0.344 * Math.cos(knee))
-        shin.rotation.x = airborne ? 0.66 - side * 0.25 : knee
-        shoe.rotation.x = -thigh.rotation.x - shin.rotation.x + (airborne ? 0.095 : rise * 1.2)
-        arm.rotation.z = side * (airborne ? 0.23 : 0.186 + idle * 0.024)
-        arm.rotation.x = airborne ? 0.31 : -side * swing * 0.49 + speed * 0.47
-        sleeve.rotation.x = -0.12 - speed * 0.67
-      }
-      flames.visible = flying
-      flames.scale.y = 0.97 + Math.sin(time * 36) * 0.1
+      tail.rotation.x = 0.05 + 0.093 * idle + speed * 0.28 + Math.abs(twist) * 0.08
+      tail.rotation.z = 0.13 * Math.sin(time * 3.7) + twist * 0.17
+      flames(time, flying)
     },
   }
 }

@@ -2,7 +2,7 @@ import type { Vector3 } from 'three'
 import type { Level } from '../core/renderer'
 import type { Controls } from '../input/controls'
 import { avenues, crossStreets, bridge, coast, lots } from '../world/layout'
-import type { loadCharacter } from '../character/external'
+import type { Character } from '../character/external'
 
 const get = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const map = document.querySelector<HTMLCanvasElement>('#map canvas')!.getContext('2d')!
@@ -120,43 +120,39 @@ export function settings(initial: Level, quality: (value: Level) => void, light:
   }
 }
 
-export function imports(actor: import('three').Group) {
+export function imports(equip: (character?: Character) => void) {
   const file = document.querySelector<HTMLInputElement>('#file')!
-  const original = [...actor.children]
   const status = get('#status')
-  let external: Awaited<ReturnType<typeof loadCharacter>> | undefined
   let revision = 0
   get('#load').onclick = () => file.click()
-  const restore = () => {
-    revision++
-    external?.dispose()
-    external = undefined
-    original.forEach(piece => piece.visible = true)
-    status.textContent = ''
-  }
-  get('#default').onclick = restore
-  file.onchange = async () => {
-    const selected = file.files?.[0]
-    if (!selected) return
-    file.value = ''
+  async function select(selected?: File) {
     const id = ++revision
+    if (!selected && !import.meta.env.HAS_DEFAULT_VRM) {
+      equip()
+      status.textContent = ''
+      return
+    }
     status.textContent = '正在加载角色…'
     try {
       const { loadCharacter } = await import('../character/external')
-      const next = await loadCharacter(selected, percent => {
+      if (id !== revision) return
+      const next = await loadCharacter(selected ?? `${import.meta.env.BASE_URL}models/hero.vrm`, percent => {
         if (id === revision) status.textContent = `加载中 ${percent}%`
       })
       if (id !== revision) return next.dispose()
-      external?.dispose()
-      external = next
-      original.forEach(piece => piece.visible = false)
-      actor.add(next.model)
-      status.textContent = selected.name
+      equip(next)
+      status.textContent = selected?.name ?? 'hero.vrm'
     } catch {
       if (id !== revision) return
-      restore()
-      status.textContent = '模型无法读取，已恢复默认角色。'
+      if (!selected) equip()
+      status.textContent = selected ? '模型无法读取，已保留原角色。' : '默认模型无法读取，已使用内置角色。'
     }
   }
-  return (dt: number) => external?.update(dt)
+  get('#default').onclick = () => select()
+  file.onchange = () => {
+    const selected = file.files?.[0]
+    file.value = ''
+    if (selected) void select(selected)
+  }
+  void select()
 }

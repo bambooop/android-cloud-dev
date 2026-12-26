@@ -4,10 +4,19 @@ import { paint } from '../world/batch'
 import { coast } from '../world/layout'
 import { collision } from '../world/collision'
 import { hero } from './hero'
+import type { Character } from './external'
 
 export function player(scene: THREE.Scene, controls: Controls, obstacles: THREE.Box3[]) {
   const avatar = hero()
-  const root = avatar.root
+  const root = new THREE.Group()
+  root.add(avatar.root)
+  let external: Character | undefined
+  function equip(next?: Character) {
+    external?.dispose()
+    external = next
+    avatar.root.visible = !next
+    if (next) root.add(next.model)
+  }
   const position = root.position
   position.set(-8, 0, 30)
   root.rotation.y = Math.PI
@@ -34,7 +43,7 @@ export function player(scene: THREE.Scene, controls: Controls, obstacles: THREE.
     const pace = controls.sprint ? 7.8 : 4.1
     const distance = world.move(position, movement.x * dt * pace, movement.y * dt * pace)
     speed = THREE.MathUtils.damp(speed, Math.min(1, distance / Math.max(dt * 7.8, 0.00001)), 20, dt)
-    if (movement.lengthSq() > 0.01) {
+    if (movement.lengthSq() > 0) {
       const angle = Math.atan2(movement.x, movement.y) - root.rotation.y
       root.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-16 * dt))
     }
@@ -66,7 +75,9 @@ export function player(scene: THREE.Scene, controls: Controls, obstacles: THREE.
     contact.scale.setScalar((realShadow ? 0.65 : 0.92) * weight)
     contact.material.opacity = weight * (realShadow ? 0.31 : 0.63)
     contact.visible = weight > 0
-    avatar.animate(distance, time, speed, !grounded, jet)
+    const motion = { root, dt, time, distance, speed, airborne: !grounded, flying: jet }
+    avatar.animate(motion)
+    external?.animate(motion)
   }
   function follow(camera: THREE.PerspectiveCamera) {
     const { pitch, yaw, zoom } = controls
@@ -80,5 +91,5 @@ export function player(scene: THREE.Scene, controls: Controls, obstacles: THREE.
     camera.position.copy(aim).addScaledVector(delta, range)
     camera.lookAt(aim.sub(delta))
   }
-  return { root, update, follow, shadows(enabled: boolean) { realShadow = enabled }, get power() { return power } }
+  return { root, equip, update, follow, shadows(enabled: boolean) { realShadow = enabled }, get power() { return power } }
 }
