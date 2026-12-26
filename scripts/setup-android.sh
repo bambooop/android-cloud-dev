@@ -11,6 +11,7 @@ set -euo pipefail
 #   - Playwright + Chromium (verified with headless WebGL2 non-black screenshot test)
 #   - glslangValidator (offline GLSL shader syntax checker)
 #   - blender (headless 3D model conversion/inspection) & @gltf-transform/cli
+#   - @openai/codex CLI (optionally generates ~/.codex/config.toml when CODEX_ZQUANT_KEY is set)
 # Falls back cleanly to $HOME when passwordless sudo / root is unavailable.
 
 ANDROID_PLATFORM="platforms;android-34"
@@ -468,6 +469,43 @@ install_gltf_transform() {
   log "@gltf-transform/cli ready at $(command -v gltf-transform)"
 }
 
+install_codex_cli() {
+  if command -v codex >/dev/null 2>&1; then
+    log "@openai/codex already installed at $(command -v codex)"
+  else
+    log "Installing @openai/codex..."
+    npm_install_global @openai/codex
+    log "@openai/codex ready at $(command -v codex)"
+  fi
+
+  # Only generate ~/.codex/config.toml when CODEX_ZQUANT_KEY is provided via environment.
+  # Never hardcode or log any API key in this script.
+  if [ -n "${CODEX_ZQUANT_KEY:-}" ]; then
+    local codex_dir="$HOME/.codex"
+    local codex_cfg="$codex_dir/config.toml"
+    mkdir -p "$codex_dir"
+    chmod 700 "$codex_dir"
+    (
+      umask 077
+      cat <<EOF > "$codex_cfg"
+model = "gpt-6.3-astra"
+model_provider = "zquant"
+
+[model_providers.zquant]
+name = "ZQuant API"
+base_url = "https://sub2api.zquant.site/v1"
+wire_api = "responses"
+requires_openai_auth = false
+http_headers = { Authorization = "Bearer ${CODEX_ZQUANT_KEY}" }
+EOF
+    )
+    chmod 600 "$codex_cfg"
+    log "Generated $codex_cfg (mode 600) from CODEX_ZQUANT_KEY environment variable."
+  else
+    log "CODEX_ZQUANT_KEY not set; leaving ~/.codex/config.toml unchanged."
+  fi
+}
+
 persist_shell_env() {
   local marker_start="# >>> setup-android.sh >>>"
   local marker_end="# <<< setup-android.sh <<<"
@@ -706,6 +744,7 @@ verify_tools() {
   verify_glslang
   blender --background --version | head -n 2
   gltf-transform --version
+  codex --version
   verify_playwright_webgl2
 }
 
@@ -723,6 +762,7 @@ main() {
   install_glslang_validator
   install_blender
   install_gltf_transform
+  install_codex_cli
   persist_shell_env
   verify_tools
   log "Android & Web 3D development environment is ready."
