@@ -1,7 +1,9 @@
 import * as THREE from 'three'
 import { Batch, paint, random } from './batch'
 import { bridge, coast, lots } from './layout'
-import type { storefronts } from './streets'
+import { shops as shopTypes, type storefronts } from './streets'
+import { shopfront, upperFloor } from './retail'
+import { skyline } from './landmarks'
 import type { atmosphere } from './sky'
 import vertexShader from '../shaders/sea.vert?raw'
 import fragmentShader from '../shaders/sea.frag?raw'
@@ -25,9 +27,10 @@ export function bay(scene: THREE.Scene, batch: Batch, detail: Batch, shops: Retu
   function tower(east: number, south: number, width: number, height: number, depth = width, accessible = false) {
     const color = ['#c3cfdb', '#90a6b7', '#ffebd9', '#d3cdc6'][Math.floor(roll() * 4)]
     const style = Math.floor(styles() * 4)
-    batch.box(color, east, height / 2 - 1, south, width, height + 2, depth)
+    if (!accessible) batch.box(color, east, height / 2 - 1, south, width, height + 2, depth)
     if (accessible) {
-      batch.block(east, south, width, depth, height)
+      batch.box(color, east, (height + 4.1) / 2, south, width - 0.48, height - 4.1, depth - 0.48)
+      batch.box(color, east, 2.05, south, width - 2.2, 4.1, depth - 2.2)
       batch.box('#b1c2cd', east, height + 1.25, south, 5, 2.5, 4)
       batch.box('#e2e4df', east, height + 2.55, south, 5.3, 0.14, 4.3)
       batch.block(east, south, 5, 4, height + 2.62, height)
@@ -62,45 +65,34 @@ export function bay(scene: THREE.Scene, batch: Batch, detail: Batch, shops: Retu
       const angle = face * Math.PI / 2
       const span = face % 2 ? depth : width, half = (face % 2 ? width : depth) / 2
       batch.local(east + Math.sin(angle) * half, south + Math.cos(angle) * half, angle, () => {
-        batch.panel(style % 2 ? facade : windows, 0, height / 2 + 1.95, 0.027, span * 0.93, height - 5.2, 0, [0, 0, 1, height / 42])
-        if (!accessible) return
         const index = (face * 3 + style * 2) % 10
-        batch.box('#273856', 0, 2.08, 0.06, span - 0.28, 4.15, 0.14)
-        for (let pane = -2; pane <= 2; pane++) {
-          batch.panel(shops.displays, pane * span * 0.186, 1.54, 0.15, span * 0.176, 2.76, 0, [(pane + 2) % 3 / 3, 0, 1 / 3, 1])
+        const start = accessible ? 7.25 : 4.1
+        const front = accessible ? -0.151 : 0.096
+        batch.panel(style % 2 ? facade : windows, 0, (height + start) / 2 - 0.2, front, span - 0.52, height - start - 0.4, 0, [0, 0, 1, (height - start) / 42])
+        for (let column = -2; column <= 2; column++) batch.box('#a6bace', column * (span - 0.24) / 4, (height + start) / 2, 0.012, 0.21, height - start, accessible ? 0.52 : 0.37)
+        for (let up = start; up < height - 0.3; up += 3.2) {
+          batch.box(color, 0, up, 0.018, span, 0.16, accessible ? 0.52 : 0.37)
+          if (roll() < 0.44 && up + 2.34 < height) batch.distant(() => {
+            batch.add('glow', '#e7bf8e', span * (roll() - 0.5) * 0.76, up + 1.21, front + 0.071, 1.14, 1.46, 0.067)
+          })
         }
-        batch.panel(shops.signs, 0, 3.57, 0.16, Math.min(7, span - 0.5), 1.1, 0,
+        if (!accessible) return
+        const [, , sign, accent] = shopTypes[index]
+        detail.local(east + Math.sin(angle) * half, south + Math.cos(angle) * half, angle, () => {
+          shopfront(batch, detail, index, span, sign, accent, shops.signs)
+          upperFloor(batch, detail, span, 5.65, style === 0 ? '#bc654c' : '#f0d7b6', face % 2 === 0)
+        })
+        batch.box(sign, 0, 3.56, 0.196, span - 0.067, 1.16, 0.347)
+        batch.panel(shops.signs, 0, 3.57, 0.38, Math.min(7, span - 0.5), 1.1, 0,
           [(index % 2 * 1024 + 2) / 2048, (Math.floor(index / 2) * 400 + 2) / 2048, 795 / 2048, 178 / 2048])
-        batch.box('#576b83', 0, 3, 0.6, span - 0.18, 0.1, 1.35)
-        batch.box('#f7deb3', 0, 2.96, 1.28, span - 0.19, 0.08, 0.06)
-        if (face % 2) return
-        for (const up of [5, 12.3]) {
-          if (up + 1 > height) continue
-          batch.box('#dfe1e6', 0, up, 0.46, span * 0.75, 0.17, 1)
-          batch.box('#37455e', 0, up + 0.95, 0.89, span * 0.75, 0.08, 0.07)
-          for (let bar = -6; bar <= 6; bar++) batch.box('#536177', bar * span * 0.06, up + 0.5, 0.89, 0.047, 0.92, 0.05)
-        }
-      })
-      if (accessible) detail.local(east + Math.sin(angle) * half, south + Math.cos(angle) * half, angle, () => {
-        detail.box('#dce2e0', span * 0.37, 6, 0.33, 1.04, 0.74, 0.56)
-        detail.add('post', '#46596a', span * 0.37, 6, 0.614, 0.32, 0.025, 0.32, new THREE.Euler(Math.PI / 2, 0, 0))
-        for (let vent = -3; vent <= 3; vent++) detail.box('#a5b4b8', span * 0.37, 6 + vent * 0.078, 0.638, 0.63, 0.021, 0.027)
+        batch.box('#37455e', 0, 2.96, 0.57, span - 0.14, 0.12, 1.39)
+        batch.box(accent, 0, 2.961, 1.29, span - 0.14, 0.069, 0.09)
       })
     }
     if (height > 43 && !accessible) batch.pole('#9d9fb1', east, height + 3, south, 0.17, 7)
   }
   for (const { east, south, width, depth } of lots) tower(east, south, width, 16 + roll() * (Math.abs(east) < 30 ? 6 : 40), depth, true)
-  batch.block(-65, -98, 7.4, 7.4, 85, -2)
-  batch.pole('#7792b2', -65, 40, -98, 3.7, 85)
-  for (const up of [65, 72, 83]) {
-    batch.pole('#f5ede8', -65, up, -98, 7.2, 1.2)
-    batch.pole('#465a85', -65, up + 1.4, -98, 6.4, 1.6)
-    batch.block(-65, -98, 13, 13, up + 2.2, up - 0.6)
-  }
-  batch.pole('#d3dae1', -65, 91, -98, 0.42, 15)
-  batch.block(-65, -98, 0.85, 0.85, 98.5, 85)
-  batch.pole('#6d8693', -65, -1, -98, 9, 3)
-  batch.block(-65, -98, 14, 14, 0.5, -2)
+  batch.distant(() => skyline(batch))
   for (const side of [-1, 1]) {
     for (let row = -3; row <= 4; row++) tower(side * 128, row * 18, 16, 23 + roll() * 51)
     for (let lot = 0; lot < 7; lot++) {
@@ -125,8 +117,10 @@ export function bay(scene: THREE.Scene, batch: Batch, detail: Batch, shops: Retu
   }
   batch.box('#586579', 0, 4.6, bridge, 590, 1.05, 7)
   batch.block(0, bridge, 229, 7, 5.125, 4.075)
+  batch.solid = false
   for (let mark = -110; mark <= 110; mark += 5) batch.box('#ffda54', mark, 5.15, bridge, 2.8, 0.022, 0.13)
-  for (const pier of [-80, -31, 18, 67]) {
+  batch.solid = true
+  for (const pier of [-80, 67]) {
     for (const offset of [-3, 3]) {
       batch.block(pier, bridge + offset, 1.3, 1.1, 23, -3)
       batch.box('#f57959', pier, 10, -117 + offset, 1.3, 26, 1.1)

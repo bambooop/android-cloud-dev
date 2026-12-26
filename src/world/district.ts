@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { Batch, halo, paint } from './batch'
 import { avenues, crossStreets } from './layout'
 import { hatchback } from './props'
+import { clockTower } from './landmarks'
 
 const metal = '#324457', wood = '#c58451'
 
@@ -63,6 +64,7 @@ function cafe(city: Batch, detail: Batch, east: number, south: number, umbrella:
 }
 
 export function district(city: Batch, detail: Batch) {
+  city.distant(() => clockTower(city))
   const menu = new THREE.MeshBasicMaterial({ map: paint(256, 384, ctx => {
     ctx.fillStyle = '#184347'
     ctx.fillRect(0, 0, 256, 384)
@@ -97,9 +99,11 @@ export function district(city: Batch, detail: Batch) {
     for (const south of [-33, 12, 35, 51]) {
       const east = side * 9.91
       cafe(city, detail, east, south, '')
-      city.box(wood, east, 0.53, south + 1.95, 0.69, 1.07, 0.087, -0.16)
-      city.panel(menu, east, 0.54, south + 2.1, 0.61, 0.91, 0, undefined, -0.16)
-      city.block(east, south + 1.95, 0.69, 0.2, 1.05)
+      for (const face of [-1, 1]) {
+        city.box(wood, east, 0.53, south + 1.95 + face * 0.127, 0.69, 1.07, 0.085, -face * 0.231)
+        city.panel(menu, east, 0.54, south + 1.95 + face * 0.177, 0.61, 0.91, face > 0 ? 0 : Math.PI, undefined, -0.231)
+      }
+      city.box(metal, east, 1.063, south + 1.95, 0.743, 0.062, 0.093)
       if (south === 35 || south === -33) continue
       for (let bin = 0; bin < 3; bin++) {
         const along = south - 1.99 - bin * 0.52
@@ -111,9 +115,13 @@ export function district(city: Batch, detail: Batch) {
     }
   }
   for (let east = -108; east <= 108; east += 12) {
-    lamp(city, east, -73.81)
-    bench(city, east + 3, -71)
-    if (east % 24 === 0) {
+    city.pole(metal, east, 2.67, -73.81, 0.082, 5.34)
+    city.pole('#223342', east, 0.349, -73.81, 0.158, 0.698)
+    city.rod(metal, [east, 4.38, -73.81], [east, 5.22, -72.52], 0.049)
+    city.box(metal, east, 5.25, -72.51, 0.217, 0.18, 2.67)
+    city.add('glow', '#fff6db', east, 5.14, -71.91, 0.187, 0.051, 1.26)
+    bench(city, east + 3, east === 0 ? -72.35 : -71)
+    if (east % 24 === 0 && east !== 0) {
       for (let step = 0; step < 3; step++) {
         const height = 0.166 * (step + 1), south = -70 + step * 0.62
         city.box('#e9dbcc', east - 5, height / 2, south, 7.3, height, 0.62)
@@ -124,12 +132,67 @@ export function district(city: Batch, detail: Batch) {
   for (const east of [-88, -42, 20, 66, 94]) {
     city.box('#c49762', east, 1.18, -65.7, 4.3, 2.36, 2.05)
     city.box('#217275', east, 2.52, -65.7, 5, 0.33, 2.74)
-    city.block(east, -65.7, 4.4, 2.19, 2.69)
+    city.block(east, -65.7, 4.4, 2.19, 2.36)
     for (const side of [-1, 1]) {
       city.box(metal, east, 1.64, -65.7 + side * 1.035, 3.76, 1.22, 0.038)
       city.box('#ffe2ab', east, 1.08, -65.7 + side * 1.13, 3.94, 0.13, 0.54)
       city.panel(menu, east, 1.68, -65.7 + side * 1.064, 0.83, 1.08, side > 0 ? 0 : Math.PI)
       cafe(city, detail, east + side * 4.3, -66.3, side > 0 ? '#f46951' : '#18aab0')
     }
+  }
+}
+
+export function fountain(scene: THREE.Scene, city: Batch) {
+  const east = 8, south = -68.22
+  city.local(east, south, 0, () => {
+    for (const [radius, up, thickness, color] of [[4.92, 0.016, 0.032, '#35565b'], [4.78, 0.033, 0.025, '#b8af98'],
+      [4.19, 0.052, 0.018, '#69aaa6'], [3.84, 0.183, 0.262, '#66747b'], [3.88, 0.332, 0.074, '#d6a959'],
+      [3.89, 0.418, 0.131, '#f2e6cd'], [3.54, 0.483, 0.028, '#4fc6d7'], [0.62, 0.73, 0.49, '#e5d7b6'],
+      [0.86, 0.971, 0.14, '#f6eed5'], [0.34, 1.186, 0.32, '#587b86']] as const) {
+      city.add('tire', color, 0, up, 0, radius, thickness, radius)
+    }
+    for (let tile = 0; tile < 48; tile++) {
+      const angle = tile * Math.PI / 24
+      city.add('box', tile % 2 ? '#f6e8d6' : '#f1e1c8', Math.sin(angle) * 3.73, 0.531, Math.cos(angle) * 3.73,
+        0.489, 0.173, 0.549, new THREE.Euler(0, angle, 0))
+    }
+  })
+  const water = new THREE.MeshPhongMaterial({ color: '#bfffff', emissive: '#336d8c', transparent: true,
+    opacity: 0.78, depthWrite: false, shininess: 86, specular: '#ffffff' })
+  const spray = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), water, 384)
+  const ripples = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.039, 4, 22), water, 24)
+  spray.frustumCulled = ripples.frustumCulled = false
+  scene.add(spray, ripples)
+  const dummy = new THREE.Object3D()
+  return (time: number, position: THREE.Vector3, density: number) => {
+    spray.visible = ripples.visible = (position.x - east) ** 2 + (position.z - south) ** 2 + position.y ** 2 < (32 + 22 * density) ** 2
+    if (!spray.visible) return
+    const count = 4 + 4 * density, drops = 12 + 4 * density
+    spray.count = count * drops
+    ripples.count = count
+    for (let jet = 0; jet < count; jet++) {
+      const angle = jet * Math.PI * 2 / count
+      const phase = (time * 0.88 + jet * 0.34) % 1
+      const length = jet % 2 ? 2.45 : 1.72
+      const arc = jet % 2 ? 3.44 : 5.95
+      const across = Math.sin(angle), along = Math.cos(angle)
+      for (let drop = 0; drop < drops; drop++) {
+        const ratio = (drop + (phase * drops) % 1) / drops
+        const radius = 0.19 + length * ratio
+        const up = 1.356 - 0.856 * ratio + ratio * (1 - ratio) * arc
+        dummy.position.set(east + across * radius, up, south + along * radius)
+        dummy.rotation.set(0, angle, 0)
+        dummy.rotateX(Math.atan2(length, arc * (1 - 2 * ratio) - 0.856))
+        dummy.scale.set(0.046, 0.182 - 0.112 * ratio, 0.045)
+        dummy.updateMatrix()
+        spray.setMatrixAt(jet * drops + drop, dummy.matrix)
+      }
+      dummy.position.set(east + across * (length + 0.19), 0.518, south + along * (length + 0.19))
+      dummy.rotation.set(Math.PI / 2, 0, 0)
+      dummy.scale.setScalar(0.08 + phase * 0.63)
+      dummy.updateMatrix()
+      ripples.setMatrixAt(jet, dummy.matrix)
+    }
+    spray.instanceMatrix.needsUpdate = ripples.instanceMatrix.needsUpdate = true
   }
 }

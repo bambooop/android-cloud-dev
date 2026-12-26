@@ -31,5 +31,7 @@ void main() {
   water += vec3(1.0,0.78,0.41) * (pow(reflection,164.0) * 1.8 + path * evening * (0.25 + 0.31*wave.y));
   float foam = 1.0-smoothstep(0.12,0.48,abs(shore - 0.97 - 0.39*wave.x - 0.38*sin(tick)));
   water += vec3(0.78,0.96,1.0) * foam * noise.y;
+  float glint = smoothstep(0.88,0.99,reflection)*smoothstep(0.52,0.86,noise.x);
+  water += mix(vec3(0.76,0.92,1.0),vec3(1.0,0.62,0.31),evening)*glint;
   gl_FragColor = vec4(mix(water,haze,smoothstep(farClip*0.39,farClip*0.97,dist)),1.0);
 }

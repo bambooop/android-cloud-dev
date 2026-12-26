@@ -12,6 +12,7 @@ toon.onBeforeCompile = shader => {
   shader.fragmentShader = rim + shader.fragmentShader.replace('#include <opaque_fragment>', `
     #if NUM_DIR_LIGHTS > 0
       outgoingLight += sunlightRim(normal, normalize(vViewPosition), directionalLights[0].direction, directionalLights[0].color);
+      outgoingLight += diffuseColor.rgb * smoothstep(0.82, 0.96, diffuseColor.g - diffuseColor.r) * 1.45;
     #endif
     #include <opaque_fragment>`)
 }
@@ -66,6 +67,18 @@ export class Part extends THREE.Group {
     }
     smooth.push(rows[rows.length - 1])
     this.addPiece(color, loft(smooth, 18))
+  }
+
+  strand(base: string, tip: string, ...rows: Ring[]) {
+    this.form(base, ...rows)
+    const { color, uv } = this.pieces[this.pieces.length - 1].attributes
+    const root = new THREE.Color(base), end = new THREE.Color(tip), pigment = new THREE.Color()
+    for (let index = 0; index < color.count; index++) {
+      const ratio = uv.getY(index)
+      pigment.lerpColors(end, root, THREE.MathUtils.smoothstep(ratio, 0.04, 0.79))
+      pigment.g += 0.18 * Math.exp(-((ratio - 0.59) ** 2) * 170)
+      color.setXYZ(index, pigment.r, pigment.g, pigment.b)
+    }
   }
 
   ball(color: string, east: number, up: number, forward: number, width: number, height: number, depth: number, tilt = 0) {
@@ -156,11 +169,13 @@ export function makeHead(body: Part) {
     head.ball(navy, side * 0.189, -0.025, -0.036, 0.036, 0.073, 0.073)
     head.ball(cyan, side * 0.212, -0.024, -0.035, 0.022, 0.052, 0.052)
     head.ball(blue, side * 0.219, -0.021, -0.032, 0.019, 0.039, 0.038)
+    head.addPiece(cyan, new THREE.TorusGeometry(0.043, 0.007, 6, 24).rotateY(Math.PI / 2).translate(side * 0.232, -0.024, -0.035))
+    head.ball(navy, side * 0.196, 0.047, -0.035, 0.014, 0.081, 0.028, side * 0.25)
     head.box(yellow, side * 0.199, -0.116, -0.045, 0.014, 0.065, 0.016)
     for (let lock = 0; lock < 4; lock++) {
       const across = side * (0.17 - lock * 0.044)
       const back = -0.11 - lock * 0.028
-      head.form(lock % 2 ? sapphire : ocean, [-0.126 - lock * 0.021, 0.001, 0.001, across, back - 0.049],
+      head.strand(lock % 2 ? sapphire : ocean, aqua, [-0.126 - lock * 0.021, 0.001, 0.001, across, back - 0.049],
         [-0.042, 0.046, 0.046, across, back], [0.061, 0.064, 0.045, across * 0.86, back],
         [0.203, 0.035, 0.054, across * 0.42, back * 0.43])
     }
@@ -171,13 +186,14 @@ export function makeHead(body: Part) {
     const across = lock * 0.067
     const depth = 0.17 - Math.abs(lock) * 0.022
     const tip = [-0.035, 0.022, -0.027, 0.047, -0.026][lock + 2]
-    head.form(lock % 2 ? ocean : sapphire, [tip, 0.001, 0.001, across * 1.17 - 0.012, depth + 0.02],
+    head.strand(lock % 2 ? ocean : sapphire, '#243ca8', [tip, 0.001, 0.001, across * 1.17 - 0.012, depth + 0.02],
       [0.07, 0.048, 0.027, across + 0.01, depth + 0.005], [0.139, 0.059, 0.038, across * 0.83 + 0.023, depth - 0.021],
       [0.202, 0.05, 0.029, across * 0.58, depth - 0.076], [0.24, 0.01, 0.01, 0, 0.025])
   }
   head.box(yellow, 0.142, 0.067, 0.161, 0.088, 0.018, 0.021, -0.33)
   head.box(ivory, 0.152, 0.037, 0.154, 0.064, 0.014, 0.018, -0.33)
-  head.ball(orange, 0, 0.156, -0.195, 0.1, 0.079, 0.08)
+  head.ball(orange, 0.109, 0.154, -0.155, 0.081, 0.079, 0.08)
+  head.ball(yellow, 0.164, 0.145, -0.162, 0.061, 0.064, 0.062)
   head.form(sapphire, [0.2, 0.026, 0.021, -0.03], [0.252, 0.022, 0.019, 0.016],
     [0.315, 0.012, 0.014, 0.053], [0.343, 0.008, 0.009, 0.009], [0.326, 0.001, 0.001, -0.045])
   head.finish()
@@ -188,16 +204,15 @@ export function makeHead(body: Part) {
     gloss.ball('#55b8ff', across * 0.93 + 0.016, 0.112 - Math.abs(across) * 0.052, depth + 0.025, 0.024, 0.005, 0.005, -0.18)
   }
   gloss.finish(false)
-  const tail = new Part(head, 0, 0.16, -0.202)
-  for (let lock = -2; lock <= 2; lock++) {
-    const shift = lock * 0.044
-    const end = -0.382 + Math.abs(lock) * 0.078
-    const curl = shift * 2.19 + 0.034
-    tail.form(lock % 2 ? '#1689ea' : '#164fc2', [end, 0.002, 0.002, curl, -0.265],
-      [end + 0.062, 0.038, 0.039, shift * 1.4, -0.187], [-0.093, 0.067, 0.067, shift * 1.23 - 0.018, -0.145],
-      [0.017, 0.069, 0.082, shift, -0.123], [0.103, 0.048, 0.046, shift * 0.52, -0.065], [0.077, 0.022, 0.026, 0, 0])
-    tail.form(aqua, [end, 0.001, 0.001, curl, -0.267], [end + 0.084, 0.035, 0.016, shift * 1.39, -0.218],
-      [-0.039, 0.021, 0.018, shift * 1.14 - 0.012, -0.21], [0.063, 0.001, 0.001, shift, -0.173])
+  const tail = new Part(head, 0.094, 0.16, -0.132)
+  tail.scale.set(0.9, 0.96, 0.91)
+  for (let lock = -3; lock <= 3; lock++) {
+    const shift = lock * 0.039
+    const end = -0.399 + Math.abs(lock) * 0.057 + (lock % 2) * 0.027
+    const curl = shift * 1.52 + 0.016
+    tail.strand(lock % 2 ? '#185fcc' : '#163594', lock % 2 ? aqua : '#28fbff', [end, 0.002, 0.002, curl, -0.162],
+      [end + 0.071, 0.031, 0.037, shift * 1.15, -0.109], [-0.093, 0.052, 0.064, shift * 1.08 + 0.03, -0.126],
+      [0.017, 0.045, 0.074, shift + 0.035, -0.11], [0.104, 0.038, 0.045, shift * 0.54, -0.062], [0.077, 0.022, 0.026, 0, 0])
   }
   for (const side of [-1, 1]) {
     tail.form(yellow, [-0.17, 0.015, 0.008, side * 0.194, -0.113], [-0.064, 0.024, 0.016, side * 0.15, -0.059], [0.03, 0.021, 0.014, side * 0.047, 0])

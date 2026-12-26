@@ -1,37 +1,15 @@
 import * as THREE from 'three'
-import { Batch, paint, random } from './batch'
+import { Batch, random } from './batch'
+import { shade } from './props'
 import { avenues } from './layout'
 
 const roll = random(71)
-
-function canopy(bloom: boolean) {
-  const colors = bloom ? ['#cb7297', '#ef90af', '#ffbed5', '#ffdde6', '#fff5fa']
-    : ['#165641', '#278049', '#5ea83e', '#94c743', '#c9e775']
-  return paint(512, 512, ctx => {
-    for (let cluster = 0; cluster < 136; cluster++) {
-      const angle = roll() * Math.PI * 2
-      const radius = Math.sqrt(roll()) * 181
-      const east = 256 + Math.cos(angle) * radius
-      const down = 256 + Math.sin(angle) * radius
-      const shade = Math.floor(roll() * 1.91 + (440 - down) / 155)
-      for (let leaf = 0; leaf < 74; leaf++) {
-        const phase = roll() * Math.PI * 2
-        const size = Math.sqrt(roll()) * 60
-        const offset = Math.sin(phase) * size
-        ctx.fillStyle = colors[THREE.MathUtils.clamp(Math.floor(shade - offset / 45 + roll()), 0, 4)]
-        ctx.beginPath()
-        ctx.ellipse(east + Math.cos(phase) * size, down + offset, 3 + roll() * 6, 2.4 + roll() * 3.3, phase, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  })
-}
 
 export function trees(scene: THREE.Scene, batch: Batch, detail: Batch) {
   const sites: [number, number, boolean][] = []
   for (const side of [-1, 1]) {
     for (const [index, south] of [-44, -33.7, -23.2, -15.9, 1, 10.2, 17.4, 25, 36, 44, 52].entries()) {
-      if (side > 0 && (south === 25 || south === 17.4) || side < 0 && south === -15.9) continue
+      if (side > 0 && (south === 25 || south === 17.4) || side < 0 && (south === -15.9 || south === -44)) continue
       sites.push([side * 6.13, south, (index + side) % 3 !== 0])
     }
     for (const center of [15, 51, 86]) for (const direction of [-1, 1]) {
@@ -43,56 +21,52 @@ export function trees(scene: THREE.Scene, batch: Batch, detail: Batch) {
       sites.push([east + (index % 2 ? 6.08 : -6.08), south, index % 3 === 0])
     }
   }
-  for (let east = -110; east < 114; east += 8) sites.push([east, -67.7, true])
-  const leaves: THREE.InstancedMesh[] = []
-  for (const bloom of [false, true]) {
-    const map = canopy(bloom)
-    const material = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide, alphaTest: 0.36, alphaToCoverage: true, emissive: bloom ? '#834858' : '#153512' })
-    const patches = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, sites.length * 24)
-    const shade = new THREE.MeshBasicMaterial({ map, color: '#232447', transparent: true, depthWrite: false, opacity: 0.22 })
-    const transforms: THREE.Matrix4[][] = [[], [], []]
-    const dummy = new THREE.Object3D()
-    for (const [east, south, cherry] of sites) {
-      if (cherry !== bloom) continue
-      const height = 4.32 + roll() * 0.85
-      batch.block(east, south, 1.22, 1.9, 0.38)
-      batch.block(east, south, 0.43, 0.43, height)
-      batch.box('#89969e', east, 0.13, south, 1.32, 0.26, 2.03)
-      batch.box('#48523b', east, 0.255, south, 1.15, 0.05, 1.88)
-      batch.box('#648c45', east, 0.318, south, 1.09, 0.15, 1.73)
-      for (let shrub = 0; shrub < 10; shrub++) {
-        const across = east + roll() - 0.5
-        const along = south + roll() * 1.6 - 0.8
-        detail.add('ball', shrub % 2 ? '#76ad42' : '#458645', across, 0.36, along, 0.26, 0.17, 0.28)
-        detail.add('ball', shrub % 3 ? '#ffadbc' : '#fff7db', across, 0.52, along, 0.066, 0.052, 0.066)
+  for (let east = -110; east < 114; east += 8) {
+    if (Math.abs(east - 8) < 6 || [-88, -42, 20, 66, 94].some(kiosk => Math.abs(east - kiosk) < 6)) continue
+    sites.push(east === 2 ? [0.7, -69.3, true] : [east, -67.7, true])
+  }
+  for (const [east, south, cherry] of sites) {
+    const height = 4.67 + roll() * 0.63
+    const palette = cherry ? ['#cd7898', '#fb9abb', '#ffc7da', '#ffdee3'] : ['#216644', '#488e41', '#77b53f', '#9ed34f']
+    const plaza = south < -60
+    const width = plaza ? 3.6 : 1.41, length = plaza ? 2.15 : 2.06
+    batch.box('#455160', east, 0.134, south, width, 0.268, length)
+    batch.box('#293a44', east, 0.269, south, width + 0.057, 0.073, length + 0.057)
+    batch.box('#4e652f', east, 0.316, south, width - 0.22, 0.046, length - 0.22)
+    for (const side of [-1, 1]) {
+      batch.box('#888c8b', east, 0.333, south + side * (length / 2 - 0.046), width, 0.084, 0.112)
+      batch.box('#888c8b', east + side * (width / 2 - 0.046), 0.333, south, 0.114, 0.084, length)
+      for (let slat = -3; slat <= 3; slat++) detail.box('#2e4144', east + slat * 0.117, 0.355, south + side * 0.28, 0.068, 0.044, 0.266)
+    }
+    for (let shrub = 0; shrub < (plaza ? 24 : 9); shrub++) {
+      const across = east + (roll() - 0.5) * (width - 0.61)
+      const along = south + (shrub % 2 ? 1 : -1) * (0.53 + roll() * 0.22)
+      detail.add('ball', shrub % 2 ? '#76ad42' : '#458645', across, 0.386, along, 0.235, 0.16, 0.211)
+      for (let petal = 0; petal < 4; petal++) {
+        const angle = petal * Math.PI / 2
+        detail.add('ball', shrub % 3 ? '#ff94ad' : '#fff3cd', across + 0.048 * Math.sin(angle), 0.558, along + 0.048 * Math.cos(angle), 0.049, 0.037, 0.049)
       }
-      batch.pole('#654748', east, 1.34, south, 0.144, 2.68)
-      batch.rod('#604142', [east, 2.58, south], [east + 0.21, height + 0.38, south], 0.102)
-      batch.panel(shade, east - 1.4, 0.022, south + 1.35, 5.7, 6.7, 0, undefined, -Math.PI / 2)
-      const branches = Math.abs(east) < 10 ? 8 : 5
-      for (let branch = 0; branch < branches; branch++) {
-        const angle = branch * 2.4
-        const spread = branch === branches - 1 ? 0 : 1.52 * roll() + 0.47
-        const tip = [east + Math.cos(angle) * spread, height + 1.35 - spread * 0.84 + roll() * 0.6, south + Math.sin(angle) * spread]
-        const fork = [east + Math.cos(angle) * spread * 0.58, height * 0.68 + roll() * 0.67, south + Math.sin(angle) * spread * 0.58]
-        batch.rod('#684848', [east, 2.1 + roll() * 0.65, south], fork, 0.051)
-        detail.rod('#573b39', fork, tip, 0.032)
-        for (let layer = 0; layer < 3; layer++) {
-          dummy.position.fromArray(tip)
-          dummy.rotation.set(layer === 2 ? 1.28 : (roll() - 0.5) * 0.98, angle + layer * 1.35, roll() * 0.62 - 0.31, 'YXZ')
-          dummy.scale.set(2.45 + roll(), 2.1 + roll() * 0.87, 1)
-          dummy.updateMatrix()
-          transforms[layer].push(dummy.matrix.clone())
-        }
+      detail.add('ball', '#ffb122', across, 0.586, along, 0.041, 0.034, 0.041)
+    }
+    batch.block(east, south, width, length, 0.609)
+    batch.panel(shade, east - 1.4, 0.019, south + 1.33, 5.26, 6.05, 0, undefined, -Math.PI / 2)
+    batch.pole('#604139', east, 1.44, south, 0.153, 2.88)
+    batch.rod('#74493d', [east, 2.78, south], [east + 0.24, height + 0.37, south], 0.113)
+    batch.add('crown', palette[1], east, height, south, 1.74, 1.61, 1.74)
+    for (let branch = 0; branch < 8; branch++) {
+      const angle = branch * 2.4, reach = branch < 5 ? 1.32 + roll() * 0.41 : 0.76
+      const across = Math.cos(angle) * reach, along = Math.sin(angle) * reach
+      const up = height - 0.55 + branch * 0.225 + roll() * 0.395
+      const fork = [east + across * 0.51, up - 1.13, south + along * 0.51]
+      batch.rod('#694038', [east, 2.13 + branch * 0.111, south], fork, 0.072)
+      batch.rod('#704b39', fork, [east + across, up, south + along], 0.044)
+      batch.add('crown', palette[branch < 3 ? 1 : 2], east + across, up, south + along, 1.13, 0.94, 1.12)
+      for (let tip = 0; tip < 4; tip++) {
+        const phase = tip * Math.PI / 2 + angle
+        detail.add('crown', palette[(branch + tip) % 3 + 1], east + across + Math.sin(phase) * 0.76,
+          up + roll() * 0.92 - 0.22, south + along + Math.cos(phase) * 0.76, 0.64, 0.56, 0.58)
       }
     }
-    const matrices = transforms.flat()
-    patches.count = matrices.length
-    matrices.forEach((matrix, index) => patches.setMatrixAt(index, matrix))
-    patches.castShadow = true
-    patches.userData.total = matrices.length
-    leaves.push(patches)
-    scene.add(patches)
   }
   const petals = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 6),
     new THREE.MeshBasicMaterial({ color: '#ffb6d0', side: THREE.DoubleSide }), 240)
@@ -102,7 +76,6 @@ export function trees(scene: THREE.Scene, batch: Batch, detail: Batch) {
   scene.add(petals)
   return {
     density(level: number) {
-      for (const mesh of leaves) mesh.count = Math.round(mesh.userData.total * level / 3)
       petals.count = level * 80
     },
     update(time: number, center: THREE.Vector3) {

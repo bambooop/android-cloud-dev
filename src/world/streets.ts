@@ -1,68 +1,18 @@
 import * as THREE from 'three'
 import { Batch, halo, paint, random } from './batch'
 import { avenues, crossStreets, coast } from './layout'
+import { shopfront, upperFloor } from './retail'
 
 const roll = random(2026)
 const ink = '#24354d'
 const frontage = 11.5
 export const shops = [
-  ['花见茶屋', 'HANAMI  TEA', '#da5067', '#ffbe92'], ['蓝调唱片', 'BLUE  RECORDS', '#182945', '#ff6837'],
+  ['手作工坊', 'HANAMI  TEA', '#da5067', '#ffbe92'], ['黑胶唱片', 'LOOP  RECORDS', '#182945', '#ff6837'],
   ['森野便利', 'MORI  MART', '#037e82', '#88eac4'], ['晴空书店', 'SORA  BOOKS', '#345ba6', '#f2d275'],
   ['麦穗烘焙', 'MUGI  BAKERY', '#ca6134', '#ffe69a'], ['白熊冰室', 'POLAR  ICE', '#2198b3', '#d4fff7'],
   ['千羽拉面', 'CHIBA  RAMEN', '#b73134', '#ffb548'], ['春日花店', 'HARU  FLORIST', '#478062', '#ffdeba'],
   ['橘子汽水', 'ORANGE  POP', '#f07330', '#fff4ac'], ['星海相机', 'HOSHI  PHOTO', '#34405c', '#76ecfc'],
 ]
-
-function shopWindows() {
-  const map = paint(1536, 640, ctx => {
-    for (let stall = 0; stall < 3; stall++) {
-      ctx.save()
-      ctx.translate(stall * 512, 0)
-      const shade = ctx.createLinearGradient(0, 0, 80, 640)
-      shade.addColorStop(0, '#1e2839')
-      shade.addColorStop(0.5, ['#865843', '#6c6254', '#583c48'][stall])
-      shade.addColorStop(1, '#1d2835')
-      ctx.fillStyle = shade
-      ctx.fillRect(0, 0, 512, 640)
-      for (let lamp = 0; lamp < 3; lamp++) {
-        const left = 87 + lamp * 171
-        ctx.fillStyle = '#211b22'
-        ctx.fillRect(left, 0, 4, 97)
-        ctx.shadowColor = '#ffbf56'
-        ctx.shadowBlur = 32
-        ctx.fillStyle = '#fff2b0'
-        ctx.fillRect(left - 30, 95, 60, 16)
-        ctx.shadowBlur = 0
-      }
-      for (let row = 0; row < 4; row++) {
-        const top = 230 + row * 84
-        ctx.fillStyle = '#342128'
-        ctx.fillRect(16, top, 480, 23)
-        ctx.fillStyle = '#d7a364'
-        ctx.fillRect(16, top, 480, 5)
-        for (let item = 0; item < 17; item++) {
-          const left = 27 + item * 27, height = 24 + roll() * 36
-          ctx.fillStyle = ['#da5234', '#e3b878', '#658f93', '#fdf0be', '#9676ae'][Math.floor(roll() * 5)]
-          ctx.fillRect(left, top - height, 20, height)
-          ctx.fillStyle = '#fff4bdab'
-          ctx.fillRect(left + 3, top - height + 6, 13, 5)
-        }
-      }
-      ctx.fillStyle = '#a06542'
-      ctx.fillRect(0, 506, 512, 134)
-      ctx.fillStyle = '#422f2c'
-      ctx.fillRect(0, 518, 512, 16)
-      ctx.fillStyle = '#6ab9eb36'
-      ctx.fillRect(0, 0, 512, 640)
-      ctx.transform(1, 0, -0.34, 1, 0, 0)
-      ctx.fillStyle = '#ecfbff29'
-      ctx.fillRect(222, 0, 92, 640)
-      ctx.fillRect(329, 0, 22, 640)
-      ctx.restore()
-    }
-  })
-  return new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: '#665345' })
-}
 
 function signage() {
   const map = paint(2048, 2048, ctx => {
@@ -74,7 +24,9 @@ function signage() {
       ctx.fillStyle = accent
       ctx.fillRect(0, 7, 800, 6)
       ctx.fillRect(0, 165, 800, 7)
-      ctx.strokeStyle = accent
+      ctx.fillStyle = '#171a27'
+      ctx.fillRect(816, 0, 139, 400)
+      ctx.strokeStyle = '#ff573a'
       ctx.lineWidth = 5
       ctx.strokeRect(826, 9, 116, 382)
       ctx.beginPath()
@@ -109,7 +61,28 @@ function signage() {
   return new THREE.MeshBasicMaterial({ map, toneMapped: false })
 }
 
-export function ground(batch: Batch) {
+function relief(map: THREE.CanvasTexture) {
+  const canvas = map.image as HTMLCanvasElement
+  const { width, height } = canvas
+  const source = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
+  const pixels = new Uint8Array(width * height * 4)
+  const sample = (col: number, row: number) => source[((row & (height - 1)) * width + (col & (width - 1))) * 4 + 1]
+  for (let row = 0; row < height; row++) for (let col = 0; col < width; col++) {
+    const offset = ((height - row - 1) * width + col) * 4
+    pixels[offset] = 128 + (sample(col - 1, row) - sample(col + 1, row)) * 0.48
+    pixels[offset + 1] = 128 + (sample(col, row + 1) - sample(col, row - 1)) * 0.48
+    pixels[offset + 2] = pixels[offset + 3] = 255
+  }
+  const normal = new THREE.DataTexture(pixels, width, height)
+  normal.wrapS = normal.wrapT = THREE.RepeatWrapping
+  normal.generateMipmaps = true
+  normal.minFilter = THREE.LinearMipmapLinearFilter
+  normal.magFilter = THREE.LinearFilter
+  normal.needsUpdate = true
+  return normal
+}
+
+export function ground(batch: Batch, detail: Batch) {
   const paving = paint(1024, 1024, ctx => {
     ctx.fillStyle = '#9a9fa8'
     ctx.fillRect(0, 0, 1024, 1024)
@@ -144,9 +117,9 @@ export function ground(batch: Batch) {
       ctx.fillRect(num * 24 + 11, 8, 10, 111)
     }
   })
-  const surface = (map: THREE.Texture, size: number) => {
+  const surface = (map: THREE.CanvasTexture, size: number) => {
     map.wrapS = map.wrapT = THREE.RepeatWrapping
-    const material = new THREE.MeshLambertMaterial({ map })
+    const material = new THREE.MeshPhongMaterial({ map, normalMap: map === asphalt ? null : relief(map), specular: '#161d24' })
     return (east: number, up: number, south: number, width: number, depth: number, yaw = 0) =>
       batch.panel(material, east, up, south, width, depth, yaw, [0, 0, width / size, depth / size], -Math.PI / 2)
   }
@@ -155,7 +128,15 @@ export function ground(batch: Batch) {
   const strip = surface(tactile, 0.42)
   batch.box('#8696a3', 0, -1.65, 1.5, 230, 3, 153)
   road(0, -0.09, 1.5, 230, 153)
-  tile(0, 0, (coast - 60.5) / 2, 230, -60.5 - coast)
+  const slab = paint(256, 256, ctx => {
+    ctx.fillStyle = '#90979e'
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.fillStyle = '#ecebdc'
+    ctx.fillRect(1, 1, 254, 254)
+    ctx.fillStyle = '#cbccca'
+    ctx.fillRect(3, 3, 251, 251)
+  })
+  surface(slab, 1.48)(0, 0, (coast - 60.5) / 2, 230, -60.5 - coast)
   strip(0, 0.012, -63, 0.42, 230, Math.PI / 2)
   function lane(start: number, end: number, half: number, crossing: boolean) {
     const center = (start + end) / 2, length = end - start
@@ -173,7 +154,23 @@ export function ground(batch: Batch) {
     for (let index = 1; index < rows.length; index++) {
       const start = rows[index - 1] + 4.5, end = rows[index] - 4.5
       batch.local(east, 0, 0, () => lane(start, end, 5.1, true))
-      for (const side of [-1, 1]) strip(east + side * 8, 0.015, (start + end) / 2, 0.42, end - start)
+      for (const side of [-1, 1]) {
+        strip(east + side * 8, 0.007, (start + end) / 2, 0.42, end - start)
+        for (let south = start + 0.5; south < end; south++) {
+          detail.add('curb', '#d2d1cd', east + side * 5.1, 0.006, south, 1, 1, 1)
+          if (!east) for (let rib = -2; rib <= 2; rib++) detail.box('#ffdc43', side * 8 + rib * 0.078, 0.009, south, 0.032, 0.008, 0.926)
+        }
+        for (let south = start + 6; south < end - 3; south += 13) {
+          const across = east + side * 4.91
+          detail.box(ink, across, -0.084, south, 0.2, 0.016, 0.71)
+          for (let vent = -4; vent <= 4; vent++) detail.box('#7e858e', across, -0.072, south + vent * 0.073, 0.2, 0.012, 0.032)
+          if (side > 0) {
+            detail.add('tire', ink, east + 1.37, -0.089, south, 0.384, 0.022, 0.384)
+            detail.add('ring', '#909699', east + 1.37, -0.075, south, 0.32, 0.32, 0.16, new THREE.Euler(Math.PI / 2, 0, 0))
+            for (let slot = -3; slot <= 3; slot++) detail.box('#556071', east + 1.37, -0.074, south + slot * 0.068, 0.363, 0.012, 0.032)
+          }
+        }
+      }
     }
   }
   const columns = [-120.1, ...avenues, 120.1]
@@ -196,26 +193,8 @@ export function ground(batch: Batch) {
   }
 }
 
-export function storefronts(batch: Batch) {
+export function storefronts(batch: Batch, detail: Batch) {
   const signs = signage()
-  const glass = paint(512, 512, ctx => {
-    const sky = ctx.createLinearGradient(0, 0, 120, 512)
-    sky.addColorStop(0, '#355073')
-    sky.addColorStop(0.42, '#88abc0')
-    sky.addColorStop(1, '#193349')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, 512, 512)
-    for (let index = 0; index < 15; index++) {
-      ctx.fillStyle = '#11244466'
-      ctx.fillRect(index * 38, 160 + roll() * 170, 38, 380)
-    }
-    ctx.transform(1, 0, -0.5, 1, 0, 0)
-    ctx.fillStyle = '#edfaff1f'
-    ctx.fillRect(255, 0, 87, 512)
-    ctx.fillRect(360, 0, 18, 512)
-  })
-  const windowPane = new THREE.MeshLambertMaterial({ map: glass })
-  const displays = shopWindows()
   for (const side of [-1, 1]) {
     for (let lot = -2; lot <= 7; lot++) {
       if (lot >= 3 && lot <= 5) continue
@@ -230,8 +209,23 @@ export function storefronts(batch: Batch) {
         batch.box(shade, along(offset), up, south + across, thick, high, wide)
       const uv = (left: number, top: number, width: number, high: number) =>
         [(left + index % 2 * 1024) / 2048, (top + Math.floor(index / 2) * 400) / 2048, width / 2048, high / 2048]
-      facade(wall, -6, height / 2, 0, 12, height, 9.98)
-      batch.block(along(-6), south, 12, 10, height + 0.13)
+      facade(wall, -6.55, height / 2, 0, 10.9, height, 9.98)
+      facade(wall, -0.665, (height + 4.1) / 2, 0, 0.87, height - 4.1, 9.98)
+      for (const edge of [-4.895, 4.895]) facade(wall, -0.56, height / 2, edge, 1.12, height, 0.19)
+      const angle = -side * Math.PI / 2
+      batch.local(along(0), south, angle, () => detail.local(along(0), south, angle, () => {
+        shopfront(batch, detail, index, 9.98, color, accent, signs)
+        for (let floor = 0; floor < floors; floor++) {
+          upperFloor(batch, detail, 9.98, 5.65 + floor * 3.15, wall, index % 2 === 0 || floor === 0)
+        }
+        for (const end of [-4.29, 4.29]) {
+          batch.rod(ink, [end, 2.45, 0.11], [end, 2.88, 1.43], 0.039)
+          batch.rod(ink, [end, 4.15, 0.26], [end, 4.34, 1.14], 0.038)
+          batch.box(ink, end, 4.31, 1.12, 0.415, 0.16, 0.208)
+          batch.add('glow', '#fff2bb', end, 4.227, 1.11, 0.351, 0.034, 0.179)
+          if (index % 3 === 1) batch.pole(ink, end, 1.46, 1.4, 0.067, 2.92)
+        }
+      }))
       facade('#ecede6', -5.9, height, 0, 12.5, 0.26, 10)
       const roof = index % 2 ? 1 : -1
       batch.block(along(-4.6), south + roof * 2.2, 3.3, 3.7, height + 1.8, height)
@@ -252,36 +246,8 @@ export function storefronts(batch: Batch) {
         batch.pole('#7e97a5', along(-8), height + 1.1, south, 1.31, 2.2)
         for (const up of [0.53, 1.8, 2.27]) batch.pole('#dfe7e6', along(-8), height + up, south, 1.36, 0.13)
       }
-      for (let floor = 0; floor < floors; floor++) {
-        const up = 5.65 + floor * 3.15
-        facade('#f1e5d9', 0.12, up - 1.19, 0, 0.4, 0.16, 9.98)
-        for (const across of [-3.16, 0, 3.16]) {
-          facade(ink, 0.05, up, across, 0.14, 2.11, 2.65)
-          batch.panel(windowPane, along(0.13), up, south + across, 2.44, 1.91, -side * Math.PI / 2)
-          facade('#a1b8c4', 0.145, up, across, 0.06, 1.99, 0.065)
-          facade('#63778b', 0.15, up + 0.57, across, 0.08, 0.07, 2.48)
-          batch.panel(windowPane, along(-12.02), up, south + across, 2.44, 1.91, side * Math.PI / 2)
-          if (index % 2 === 0 || floor === 0) {
-            facade('#eee8dd', 0.39, up - 1.16, across, 0.78, 0.15, 2.92)
-            facade('#38516a', 0.62, up - 0.38, across, 0.08, 0.07, 2.75)
-            for (let bar = -3; bar <= 3; bar++) facade('#485975', 0.62, up - 0.77, across + bar * 0.44, 0.05, 0.8, 0.04)
-          }
-        }
-      }
-      facade(ink, 0.08, 1.56, 0, 0.2, 3.12, 9.86)
-      for (let pane = -2; pane <= 2; pane++) {
-        const across = pane * 1.87
-        batch.panel(displays, along(0.19), 1.46, south + across, 1.78, 2.52, -side * Math.PI / 2, [(pane + 2) % 3 / 3, 0, 1 / 3, 1])
-        facade(color, 0.2, 0.84, across, 0.06, 0.15, 1.84)
-        facade('#fef4bd', 0.24, 2.59, across, 0.04, 0.054, 1.68)
-        if (Math.abs(pane) === 2) {
-          batch.panel(signs, along(0.25), 1.62, south + across, 0.66, 0.82, -side * Math.PI / 2,
-            uv(((pane + 4) % 4) * 200 + 1, 190, 198, 208))
-        } else if (pane === 0) {
-          facade('#c5d4d8', 0.28, 1.36, 0, 0.12, 0.91, 0.08)
-        }
-      }
       facade(color, 0.28, 3.55, 0, 0.63, 1.14, 9.96)
+      for (const top of [3.023, 4.1]) facade(ink, 0.594, top, 0, 0.12, 0.073, 9.99)
       batch.panel(signs, along(0.605), 3.55, south, 6.5, 1.12, -side * Math.PI / 2, uv(2, 2, 795, 178))
       facade(ink, 0.72, 2.96, 0, 1.54, 0.14, 9.94)
       facade(accent, 1.5, 2.97, 0, 0.035, 0.062, 9.95)
@@ -294,12 +260,16 @@ export function storefronts(batch: Batch) {
       }
       const lamp = -4.52
       for (const up of [3.38, 6.18]) facade(ink, 0.9, up, lamp, 1.8, 0.105, 0.11)
-      facade(ink, 1.12, 4.78, lamp, 1.14, 3.12, 0.28)
+      facade('#101925', 1.12, 4.78, lamp, 1.19, 3.19, 0.28)
+      for (const edge of [-1, 1]) {
+        facade('#ee5138', 1.12 + edge * 0.554, 4.78, lamp, 0.047, 3.106, 0.306)
+        facade('#ee5138', 1.12, 4.78 + edge * 1.545, lamp, 1.15, 0.046, 0.306)
+      }
       for (const face of [-1, 1]) {
         batch.panel(halo, along(1.12), 4.78, south + lamp + face * 0.19, 2.75, 5, 0)
         batch.panel(signs, along(1.12), 4.78, south + lamp + face * 0.15, 1.07, 3.05, face === 1 ? 0 : Math.PI, uv(817, 1, 134, 396))
       }
     }
   }
-  return { signs, displays }
+  return { signs }
 }

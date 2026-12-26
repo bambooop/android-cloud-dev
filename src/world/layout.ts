@@ -8,6 +8,9 @@ export const lots = [-1, 1].flatMap(side => [51, 86.5].flatMap(center =>
 
 export function terrain(east: number, south: number) {
   if (south < coast) return -5
-  const junction = crossStreets.some(row => Math.abs(row - south) < 4.5) || (Math.abs(east) >= 33 && Math.abs(27 - south) < 4.5)
-  return junction || (south >= -56 && avenues.some(column => Math.abs(column - east) < 5.1)) ? -0.085 : 0
+  let distance = Math.abs(east) >= 33 ? Math.abs(27 - south) - 4.5 : Infinity
+  for (const row of crossStreets) distance = Math.min(distance, Math.abs(row - south) - 4.5)
+  if (south >= -56) for (const column of avenues) distance = Math.min(distance, Math.abs(column - east) - 5.1)
+  const blend = Math.min(1, Math.max(0, -distance / 0.29))
+  return -0.09 * blend * blend * (3 - 2 * blend)
 }

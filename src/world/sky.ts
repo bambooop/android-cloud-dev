@@ -17,14 +17,17 @@ export function atmosphere(scene: THREE.Scene) {
   const sun = new THREE.DirectionalLight()
   const fill = new THREE.HemisphereLight()
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 120 })
+  const extent = 36
+  Object.assign(sun.shadow.camera, { left: -extent, right: extent, top: extent, bottom: -extent, near: 1, far: 220 })
+  sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.normalBias = 0.024
-  sun.shadow.bias = -0.00024
+  sun.shadow.bias = -0.00012
   sun.shadow.radius = 2
   scene.add(sky, sun, sun.target, fill)
   const fog = new THREE.Fog('#c6e3fa', 12, 200)
   scene.fog = fog
   const direction = new THREE.Vector3()
+  const right = new THREE.Vector3(), up = new THREE.Vector3()
   function light(sunset: boolean) {
     uniforms.evening.value = Number(sunset)
     sun.color.set(sunset ? '#ffae68' : '#fff3df')
@@ -34,6 +37,9 @@ export function atmosphere(scene: THREE.Scene) {
     fill.intensity = sunset ? 1.43 : 1.88
     fog.color.set(sunset ? '#ffad87' : '#beddfd')
     direction.set(...(sunset ? [4, 10, -52] : [26, 50, -20]) as [number, number, number])
+    direction.setLength(116)
+    right.crossVectors(sun.up, direction).normalize()
+    up.crossVectors(direction, right).normalize()
   }
   light(false)
   return {
@@ -41,8 +47,13 @@ export function atmosphere(scene: THREE.Scene) {
     update(camera: THREE.Camera, focus: THREE.Vector3, time: number) {
       sky.position.copy(camera.position)
       uniforms.clockTime.value = time
-      sun.target.position.copy(focus)
-      sun.position.copy(focus).add(direction)
+      const step = extent * 2 / sun.shadow.mapSize.x
+      const snap = (axis: THREE.Vector3) => Math.round((axis.x * focus.x + axis.z * focus.z) / step) * step
+      const across = snap(right), vertical = snap(up)
+      const determinant = right.x * up.z - right.z * up.x
+      sun.target.position.set((across * up.z - vertical * right.z) / determinant, 0,
+        (vertical * right.x - across * up.x) / determinant)
+      sun.position.copy(sun.target.position).add(direction)
     },
   }
 }
